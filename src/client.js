@@ -32,58 +32,65 @@ export function createClient(config) {
       timer = setTimeout(() => controller.abort(), timeout)
     }
 
-    try {
-      const response = await fetch(finalUrl, {
-        method,
-        headers: finalHeaders,
-        body,
-        signal
-      });
+    const promise = (async () => {
+      try {
+        const response = await fetch(finalUrl, {
+          method,
+          headers: finalHeaders,
+          body,
+          signal
+        });
 
-      const contentType = response.headers.get('content-type');
-      const data = contentType?.includes('application/json')
-        ? await response.json()
-        : await response.text();
+        const contentType = response.headers.get('content-type');
+        const data = contentType?.includes('application/json')
+          ? await response.json()
+          : await response.text();
 
-      if (!response.ok) {
-        return {
-          ok: false,
-          status: response.status,
-          error: {
-            type: 'http',
-            message: 'HTTP error',
-            data
-          }
-        };
-      }
-
-      return {
-        ok: true,
-        status: response.status,
-        data
-      }
-    } catch(error) {
-      if (error.name === 'AbortError') {
-        return {
-          ok: false,
-          status: null,
-          error: {
-            type: timeout ? 'timeout' : 'abort',
-            message: 'Request aborted'
-          }
-        };
-      }
-
-      return {
-        ok: false,
-        status: 500,
-        error: {
-          type: 'network',
-          message: error.message || 'Network error'
+        if (!response.ok) {
+          return {
+            ok: false,
+            status: response.status,
+            error: {
+              type: 'http',
+              message: 'HTTP error',
+              data
+            }
+          };
         }
-      };
-    } finally {
-      if (timer) clearTimeout(timer);
+
+        return {
+          ok: true,
+          status: response.status,
+          data
+        }
+      } catch(error) {
+        if (error.name === 'AbortError') {
+          return {
+            ok: false,
+            status: null,
+            error: {
+              type: timeout ? 'timeout' : 'abort',
+              message: 'Request aborted'
+            }
+          };
+        }
+
+        return {
+          ok: false,
+          status: 500,
+          error: {
+            type: 'network',
+            message: error.message || 'Network error'
+          }
+        };
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+    })();
+
+    return {
+      promise,
+      cancel: () => controller.abort(),
     }
   }
 
@@ -107,6 +114,12 @@ export function createClient(config) {
     return request({...options, url, method: 'DELETE'});
   }
 
-  return { request, get, post, put, patch, del };
+  return {
+    request,
+    get,
+    post,
+    put,
+    patch,
+    del };
 }
 
