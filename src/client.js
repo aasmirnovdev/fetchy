@@ -49,7 +49,11 @@ export function createClient(config) {
         return {
           ok: false,
           status: response.status,
-          error: data
+          error: {
+            type: 'http',
+            message: 'HTTP error',
+            data
+          }
         };
       }
 
@@ -59,10 +63,24 @@ export function createClient(config) {
         data
       }
     } catch(error) {
+      if (error.name === 'AbortError') {
+        return {
+          ok: false,
+          status: null,
+          error: {
+            type: timeout ? 'timeout' : 'abort',
+            message: 'Request aborted'
+          }
+        };
+      }
+
       return {
         ok: false,
-        status: null,
-        error
+        status: 500,
+        error: {
+          type: 'network',
+          message: error.message || 'Network error'
+        }
       };
     } finally {
       if (timer) clearTimeout(timer);

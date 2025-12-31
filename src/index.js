@@ -12,8 +12,13 @@ console.log(
   .get('/posts', {query: '_limit=10'})
 );
 
+// console.log(
+//   await createClient({baseUrl: 'https://jsonplaceholder.typicode.com'})
+//   .post('/posts', {body: test})
+// );
+
 console.log(
-  await createClient({baseUrl: 'https://jsonplaceholder.typicode.com'})
-  .post('/posts', {body: test})
+  await createClient({baseUrl: 'https://httpbin.org/'})
+  .get('status/404')
 );
 
