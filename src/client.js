@@ -1,3 +1,8 @@
+import { sleep } from "./utils.js";
+
+const MAX_RETRIES = 2;
+const BASE_DELAY = 500;
+
 export function createClient(config) {
   const {
     baseUrl = '',
@@ -35,76 +40,99 @@ export function createClient(config) {
     const controller = new AbortController();
     const signal = controller.signal;
     let timer = null;
+    let abortedByTimeout = false;
 
     if (timeout) {
-      timer = setTimeout(() => controller.abort(), timeout)
+      timer = setTimeout(() => {
+        abortedByTimeout = true;
+        controller.abort();
+      }, timeout);
     }
 
     const promise = (async () => {
       let result = null;
 
+      const isRetryableMethod = method === 'GET' || method === 'HEAD';
+      let attempt = 0;
+
       try {
-        const response = await fetch(finalUrl, {
-          method,
-          headers: finalHeaders,
-          body,
-          signal
-        });
+        while (true) {
+          try {
+            const response = await fetch(finalUrl, {
+              method,
+              headers: finalHeaders,
+              body,
+              signal
+            });
 
-        const contentType = response.headers.get('content-type');
-        const data = contentType?.includes('application/json')
-          ? await response.json()
-          : await response.text();
+            const contentType = response.headers.get('content-type');
+            const data = contentType?.includes('application/json')
+              ? await response.json()
+              : await response.text();
 
-        if (!response.ok) {
-          result = {
-            ok: false,
-            status: response.status,
-            error: {
-              type: 'http',
-              message: 'HTTP error',
-              data
+            if (
+              !response.ok &&
+              response.status >= 500 &&
+              isRetryableMethod &&
+              attempt < MAX_RETRIES
+            ) {
+              attempt++;
+              const delay = BASE_DELAY * 2 ** (attempt - 1);
+              await sleep(delay);
+              continue;
             }
-          };
-        } else {
-          result = {
-            ok: true,
-            status: response.status,
-            data
+
+            result = response.ok
+              ? { ok: true, status: response.status, data }
+              : {
+                  ok: false,
+                  status: response.status,
+                  error: {
+                    type: 'http',
+                    message: 'HTTP error',
+                    data
+                  }
+                };
+
+            if (afterResponse) {
+              result = afterResponse(result) || result;
+            }
+
+            return result;
+
+          } catch (error) {
+            if (error.name === 'AbortError') {
+              result = {
+                ok: false,
+                status: null,
+                error: {
+                  type: 'abort',
+                  message: 'Request aborted'
+                }
+              };
+            } else if (isRetryableMethod && attempt < MAX_RETRIES) {
+              attempt++;
+              const delay = BASE_DELAY * 2 ** (attempt - 1);
+              await sleep(delay);
+              continue;
+            } else {
+              result = {
+                ok: false,
+                status: null,
+                error: {
+                  type: 'network',
+                  message: error.message || 'Network error'
+                }
+              };
+            }
+
+            if (afterResponse) {
+              result = afterResponse(result) || result;
+            }
+
+            return result;
           }
         }
-
-        if (afterResponse) {
-          result = afterResponse(result) || result;
-        }
-
-        return result;
-      } catch(error) {
-        if (error.name === 'AbortError') {
-          result = {
-            ok: false,
-            status: null,
-            error: {
-              type: timeout ? 'timeout' : 'abort',
-              message: 'Request aborted'
-            }
-          };
-        } else {
-          result = {
-            ok: false,
-            status: 500,
-            error: {
-              type: 'network',
-              message: error.message || 'Network error'
-            }
-          };
-        }
-
-        if (afterResponse) {
-          result = afterResponse(result) || result;
-        }
-
-        return result;
       } finally {
         if (timer) clearTimeout(timer);
       }
@@ -142,6 +170,7 @@ export function createClient(config) {
     post,
     put,
     patch,
-    del };
+    del
+  };
 }
 
