@@ -73,3 +73,14 @@ npm install fetchy
 - ESM + CJS;
 - предсказуемый API;
 - легко расширять.
+
+
+## Auto JSON
+
+Если `body` — объект:
+- автоматически добавляется `Content-Type: application/json`
+- тело сериализуется через `JSON.stringify`
+- ответ автоматически парсится как JSON
+
+```js
+client.post('/posts', { title: 'Hello' });

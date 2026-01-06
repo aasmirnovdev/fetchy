@@ -29,7 +29,8 @@ export function createClient(config) {
 
     const fullUrl = baseUrl + url;
     const finalUrl = getUrlWithQuery(fullUrl, query);
-    const finalHeaders = {...defaultHeaders, ...headers};
+    const mergedHeaders = { ...defaultHeaders, ...headers };
+    const finalHeaders = normalizeHeaders(mergedHeaders, body);
     const controller = new AbortController();
     const signal = controller.signal;
     let timer = null;
@@ -54,7 +55,7 @@ export function createClient(config) {
             const response = await fetch(finalUrl, {
               method,
               headers: finalHeaders,
-              body,
+              body: normalizeRequestBody(body, finalHeaders),
               signal
             });
 
@@ -142,16 +143,16 @@ export function createClient(config) {
   }
 
   function post(url, body, options = {}) {
-    return request({...options, url, method: 'POST', body: JSON.stringify(body)});
-  }
+  return request({ ...options, url, method: 'POST', body });
+}
 
-  function put(url, body, options = {}) {
-    return request({...options, url, method: 'PUT', body: JSON.stringify(body)});
-  }
+function put(url, body, options = {}) {
+  return request({ ...options, url, method: 'PUT', body });
+}
 
-  function patch(url, body, options = {}) {
-    return request({...options, url, method: 'PATCH', body: JSON.stringify(body)});
-  }
+function patch(url, body, options = {}) {
+  return request({ ...options, url, method: 'PATCH', body });
+}
 
   function del(url, options = {}) {
     return request({...options, url, method: 'DELETE'});
