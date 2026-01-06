@@ -1,4 +1,4 @@
-import { sleep } from "./utils.js";
+import { getUrlWithQuery, sleep } from "./utils.js";
 
 const MAX_RETRIES = 2;
 const BASE_DELAY = 500;
@@ -11,13 +11,6 @@ export function createClient(config) {
     beforeRequest,
     afterResponse
   } = config;
-
-  function withQuery(url, query) {
-    if (!query) return url;
-
-    const params = new URLSearchParams(query);
-    return `${url}?${params.toString()}`;
-  }
 
   async function request(options) {
     let req = options;
@@ -35,7 +28,7 @@ export function createClient(config) {
     } = req;
 
     const fullUrl = baseUrl + url;
-    const finalUrl = withQuery(fullUrl, query);
+    const finalUrl = getUrlWithQuery(fullUrl, query);
     const finalHeaders = {...defaultHeaders, ...headers};
     const controller = new AbortController();
     const signal = controller.signal;
