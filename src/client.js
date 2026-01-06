@@ -5,7 +5,7 @@ const BASE_DELAY = 500;
 
 export function createClient(config) {
   const {
-    baseUrl = '',
+    baseUrl = 'https://jsonplaceholder.typicode.com',
     headers: defaultHeaders = {},
     timeout,
     beforeRequest,
